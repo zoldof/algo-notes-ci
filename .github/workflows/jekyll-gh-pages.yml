@@ -69,6 +69,17 @@ jobs:
             fi
           done
 
+          # 同期先にしか存在しないディレクトリを検出
+          for dir in target-repo/*/; do
+            [ -d "$dir" ] || continue
+          
+            name=$(basename "$dir")
+          
+            if [ ! -d "docs/_site/${{env.DIST}}/$name" ]; then
+              echo "$name" >> /tmp/changed_dirs/list
+            fi
+          done
+
           sort -u /tmp/changed_dirs/list -o /tmp/changed_dirs/list
           cat /tmp/changed_dirs/list
 
@@ -86,11 +97,14 @@ jobs:
           while read dir; do
             src="docs/_site/${{env.DIST}}/$dir"
             dst="target-repo/$dir"
-      
-            if [ -d "$src" ]; then               # ディレクトリの場合
+
+            if [ -d "$src" ]; then
               rsync -a --delete "$src/" "$dst/"
-            else                                 # ファイルの場合
+            elif [ -f "$src" ]; then
               rsync -a "$src" "$dst"
+            else
+              echo "Removing: $dst"
+              rm -rf "$dst"
             fi
           done < /tmp/changed_dirs/list
 
